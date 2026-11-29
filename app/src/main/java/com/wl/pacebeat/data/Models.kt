@@ -26,10 +26,34 @@ data class Segment(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
     val durationSec: Int,
-    val spm: Int
+    val spm: Int,
+    val soundId: String? = null,
+    val beatsPerBar: Int? = null,
+    val countdown: CountdownConfig = CountdownConfig()
 ) {
     val durationMs: Long get() = durationSec * 1000L
     val durationLabel: String get() = formatClock(durationSec)
+    fun effectiveSettings(defaults: PlayerSettings): PlayerSettings = defaults.copy(
+        soundId = soundId ?: defaults.soundId,
+        beatsPerBar = beatsPerBar ?: defaults.beatsPerBar
+    )
+}
+
+enum class CountdownSound(val label: String) {
+    VOICE("人声倒数"), TONE("提示音"), MUSIC("短音乐"), FILE("本地音频")
+}
+
+data class CountdownConfig(
+    val enabled: Boolean = true,
+    val seconds: Int = 3,
+    val sound: CountdownSound = CountdownSound.VOICE,
+    val audioFile: String? = null,
+    val audioName: String? = null
+) {
+    fun remainingSecond(remainingMs: Long): Int? {
+        if (!enabled || remainingMs <= 0L || remainingMs > seconds * 1000L) return null
+        return ceil(remainingMs / 1000.0).toInt()
+    }
 }
 
 data class WorkoutPlan(

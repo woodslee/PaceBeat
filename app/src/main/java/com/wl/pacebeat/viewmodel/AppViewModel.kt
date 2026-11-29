@@ -18,6 +18,7 @@ import com.wl.pacebeat.data.PlayerSettings
 import com.wl.pacebeat.data.Segment
 import com.wl.pacebeat.data.SoundProfile
 import com.wl.pacebeat.data.WorkoutPlan
+import com.wl.pacebeat.audio.LocalAudioStore
 import com.wl.pacebeat.service.MetronomeService
 import com.wl.pacebeat.service.PlaybackBus
 
@@ -103,9 +104,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return true
     }
 
+    fun renamePlan(id: String, name: String): Boolean {
+        val playback = PlaybackBus.state.value
+        if (playback.active && !playback.completed) return false
+        if (name.isBlank() || plans.none { it.id == id }) return false
+        updateLibrary(library.rename(id, name))
+        return true
+    }
+
     private fun updateLibrary(newLibrary: PlanLibrary) {
+        val oldFiles = library.plans.flatMap { it.segments }.mapNotNull { it.countdown.audioFile }.toSet()
+        val newFiles = newLibrary.plans.flatMap { it.segments }.mapNotNull { it.countdown.audioFile }.toSet()
         library = newLibrary
         prefs.savePlans(newLibrary)
+        (oldFiles - newFiles).forEach { LocalAudioStore.delete(getApplication(), it) }
     }
 
     fun applyPreset(type: PlanType, config: PlanConfig, name: String? = null) {
@@ -144,6 +156,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         updateSettings(settings.copy(soundId = sound.id))
         send(context, MetronomeService.ACTION_SET_SOUND) {
             putExtra(MetronomeService.EXTRA_SOUND, sound.id)
+        }
+    }
+
+    fun applySoundSelection(context: Context, sound: SoundProfile, beats: Int, sessionOnly: Boolean = false) {
+        val safe = beats.coerceIn(2, 4)
+        if (!sessionOnly) updateSettings(settings.copy(soundId = sound.id, beatsPerBar = safe))
+        send(context, MetronomeService.ACTION_APPLY_SOUND) {
+            putExtra(MetronomeService.EXTRA_SOUND, sound.id)
+            putExtra(MetronomeService.EXTRA_BEATS, safe)
+            putExtra(MetronomeService.EXTRA_SESSION_ONLY, sessionOnly)
+        }
+    }
+
+    fun setAudioPreview(context: Context, active: Boolean, durationMs: Int) {
+        send(context, MetronomeService.ACTION_PREVIEW) {
+            putExtra(MetronomeService.EXTRA_PREVIEW_ACTIVE, active)
+            putExtra(MetronomeService.EXTRA_PREVIEW_DURATION, durationMs)
         }
     }
 

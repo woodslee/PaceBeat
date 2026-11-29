@@ -43,6 +43,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
@@ -173,6 +174,7 @@ fun HomeScreen(
     var showSoundPicker by remember { mutableStateOf(false) }
     var planMenuId by remember { mutableStateOf<String?>(null) }
     var deletingPlan by remember { mutableStateOf<WorkoutPlan?>(null) }
+    var renamingPlan by remember { mutableStateOf<WorkoutPlan?>(null) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -284,7 +286,7 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                if (savedPlan.id == vm.plans.first().id) "今日训练" else savedPlan.name,
+                                savedPlan.name,
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = if (selected) Orange else InkSoft,
                                 maxLines = 1,
@@ -297,6 +299,14 @@ fun HomeScreen(
                             onDismissRequest = { planMenuId = null },
                             containerColor = CardWhite
                         ) {
+                            DropdownMenuItem(
+                                text = { Text("重命名", color = Ink) },
+                                leadingIcon = { Icon(Icons.Rounded.Edit, null, tint = InkSoft) },
+                                onClick = {
+                                    planMenuId = null
+                                    guardRunning { renamingPlan = savedPlan }
+                                }
+                            )
                             DropdownMenuItem(
                                 text = { Text("删除计划", color = Danger) },
                                 leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = Danger) },
@@ -442,6 +452,20 @@ fun HomeScreen(
         }
     }
 
+    renamingPlan?.let { target ->
+        BlankNameDialog(
+            initialName = target.name,
+            title = "重命名计划",
+            confirmLabel = "保存",
+            description = null,
+            onConfirm = { name ->
+                guardRunning { vm.renamePlan(target.id, name) }
+                renamingPlan = null
+            },
+            onDismiss = { renamingPlan = null }
+        )
+    }
+
     deletingPlan?.let { target ->
         AlertDialog(
             onDismissRequest = { deletingPlan = null },
@@ -486,12 +510,16 @@ fun HomeScreen(
         SoundPickerSheet(
             selected = settings.sound,
             beatsPerBar = settings.beatsPerBar,
-            onSelect = {
-                vm.setSound(context, it)
+            onConfirm = { sound, beats ->
+                vm.applySoundSelection(context, sound, beats)
                 showSoundPicker = false
+                showSettings = true
             },
-            onBeatsChange = { vm.setBeatsPerBar(context, it) },
-            onDismiss = { showSoundPicker = false }
+            onDismiss = { showSoundPicker = false; showSettings = true },
+            previewBpm = plan.segments.firstOrNull()?.spm ?: 160,
+            previewVolume = settings.volume,
+            previewBoost = settings.multiplier,
+            onPreviewActivity = { active, duration -> vm.setAudioPreview(context, active, duration) }
         )
     }
 
@@ -542,6 +570,8 @@ fun HomeScreen(
     if (showAddSegment) {
         SegmentEditorDialog(
             initial = null,
+            settings = settings,
+            onPreviewActivity = { active, duration -> vm.setAudioPreview(context, active, duration) },
             onSave = {
                 vm.addSegment(it)
                 showAddSegment = false
@@ -553,6 +583,8 @@ fun HomeScreen(
     editingSegment?.let { segment ->
         SegmentEditorDialog(
             initial = segment,
+            settings = settings,
+            onPreviewActivity = { active, duration -> vm.setAudioPreview(context, active, duration) },
             onSave = {
                 vm.updateSegment(it)
                 editingSegment = null

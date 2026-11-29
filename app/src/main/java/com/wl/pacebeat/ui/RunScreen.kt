@@ -263,6 +263,11 @@ fun RunScreen(
                 .height(orbHeight),
             contentAlignment = Alignment.Center
         ) {
+            playback.countdownSecond?.let { second ->
+                Box(Modifier.align(Alignment.TopEnd).padding(end = 8.dp, top = 4.dp)) {
+                    Badge("倒数 $second", OrangeSoft, Orange)
+                }
+            }
             Box(
                 modifier = Modifier
                     .size(orbOuter)
@@ -321,7 +326,7 @@ fun RunScreen(
                 IconCircle(Icons.Rounded.GraphicEq, Orange, OrangeSoft, size = 32, iconSize = 17)
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    "语音提示",
+                    "阶段播报",
                     style = MaterialTheme.typography.titleMedium,
                     color = Ink,
                     maxLines = 1,
@@ -504,12 +509,15 @@ fun RunScreen(
         SoundPickerSheet(
             selected = com.wl.pacebeat.data.SoundProfile.fromId(playback.soundId),
             beatsPerBar = playback.beatsPerBar,
-            onSelect = {
-                vm.setSound(context, it)
+            onConfirm = { sound, beats ->
+                vm.applySoundSelection(context, sound, beats, sessionOnly = true)
                 showSoundPicker = false
             },
-            onBeatsChange = { vm.setBeatsPerBar(context, it) },
-            onDismiss = { showSoundPicker = false }
+            onDismiss = { showSoundPicker = false },
+            previewBpm = playback.bpm,
+            previewVolume = playback.volume,
+            previewBoost = playback.multiplier,
+            onPreviewActivity = { active, duration -> vm.setAudioPreview(context, active, duration) }
         )
     }
 

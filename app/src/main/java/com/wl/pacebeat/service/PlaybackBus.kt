@@ -23,7 +23,9 @@ data class PlaybackState(
     val volume: Float = 0.78f,
     val multiplier: Int = 1,
     val voice: Boolean = true,
-    val beatsPerBar: Int = 2
+    val beatsPerBar: Int = 2,
+    val countdownSecond: Int? = null,
+    val previewing: Boolean = false
 ) {
     val current: Segment? get() = segments.getOrNull(index)
     val next: Segment? get() = segments.getOrNull(index + 1)
@@ -47,6 +49,7 @@ object PlaybackBus {
 
     fun prepare(plan: WorkoutPlan, settings: PlayerSettings) {
         val first = plan.segments.firstOrNull()
+        val effective = first?.effectiveSettings(settings) ?: settings
         _state.value = PlaybackState(
             active = plan.segments.isNotEmpty(),
             paused = false,
@@ -59,11 +62,11 @@ object PlaybackBus {
             beatIndex = 0,
             elapsedMs = 0L,
             actualElapsedMs = 0L,
-            soundId = settings.soundId,
+            soundId = effective.soundId,
             volume = settings.volume,
             multiplier = settings.multiplier,
             voice = settings.voice,
-            beatsPerBar = settings.beatsPerBar
+            beatsPerBar = effective.beatsPerBar
         )
     }
 

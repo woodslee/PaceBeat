@@ -129,7 +129,7 @@ fun SettingsSheet(
                 Spacer(Modifier.height(14.dp))
                 SwitchRow(
                     icon = Icons.Rounded.Headphones,
-                    title = "语音提示",
+                    title = "阶段播报",
                     checked = settings.voice,
                     onCheckedChange = onVoice
                 )

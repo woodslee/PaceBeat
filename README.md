@@ -16,13 +16,17 @@ PaceBeat 是一个受 **RunBeat（com.voyago.runbeat）** 启发的原生 Androi
 - **节拍音乐**
   - **14 种节拍音色**：3 种 CC0 纯净 Click + 11 种你提供的 1/2 拍打击乐组合，默认「纯净 Click · MPC」。
   - 节拍数 **1/2、1/3、1/4** 可选，默认 **1/2**；重音按所选拍数循环。
+  - 新选中音色或节拍数时自动试听 10 秒后停止；点「完成」保存，点「取消」或返回可放弃修改。操作后回到进入前的设置页、训练页或分段编辑页。
   - 11 种双音打击乐组合来自你提供的 1/2 拍 8 秒音频。
 - **训练计划**
   - 内置 7 种模板：轻松跑、有氧跑、渐进跑、节奏跑、间歇跑、金字塔、法特莱克。
   - 支持空白计划；可添加、编辑分段，并通过右侧把手拖动调整顺序。左滑只露出删除按钮，不会误删。
   - 支持保存多份计划：首页顶部切换计划，新建空白或模板计划均可命名并独立保存；「更换计划」只修改当前计划。升级时保留原有今日计划，重启后恢复上次选择。
-  - 长按顶部计划标签可删除整份计划，确认后生效。删除当前计划会切换到相邻计划；删除最后一份后进入新的空白计划。训练进行中不可删除计划。
+  - 长按顶部计划标签可重命名或删除整份计划。重命名保留原有分段；删除需确认。删除当前计划会切换到相邻计划；删除最后一份后进入新的空白计划。训练进行中不可重命名或删除计划。
   - 每个分段可设置名称、时长（分钟）与目标步频（100–240 SPM）。时长步进器为「左 + 右 −」，长按可连续加减。
+  - 分段音色和节拍数默认跟随全局，也可独立设置；自动切段时应用该段设置。
+  - 每个分段可独立开关**结束倒数**，选择结束前 3、5 或 10 秒播放，并可试听人声倒数、提示音、内置短音乐或本地音频。选择的本地音频会复制到应用内部，最大 20 MB，无需存储权限。
+  - 新选中倒数声音或导入本地音频后自动试听 10 秒，短于 10 秒的本地音频在试听时循环播放；训练中的倒数仍使用该段设置的时长。
   - 计划、设置通过 `SharedPreferences` 持久化。
 - **节拍与音色**
   - 使用本地短点击采样，按 BPM 与节拍数拼成 1/2–1/4 拍小节；`AudioTrack` 静态循环保证节拍间距由采样率决定，不依赖 UI 定时器。
@@ -33,7 +37,8 @@ PaceBeat 是一个受 **RunBeat（com.voyago.runbeat）** 启发的原生 Androi
   - 自动切换分段；最后一段结束后进入完成页，显示实际用时、计划时长、分段数与加权平均步频。
   - 暂停/继续、重置本段、运行中调整步频。
   - **长按操作**：下一段和停止都需要按住约 1.1 秒，外圈橙色进度条填满后触发；松手可取消。
-  - 语音提示：分段切换、最后 3 秒倒数、训练完成；使用系统 TTS，本地处理。
+  - 「阶段播报」控制分段切换和训练完成提示；每段结束倒数独立控制，暂停/继续跟随训练，跳段、重置和停止时清理声音，不增加训练时长。人声使用系统中文 TTS，不可用时倒数回退为提示音。
+  - 训练页临时选择音色和节拍数只作用于当前训练的当前分段，不写回计划或全局默认值；试听时暂时静音训练声音，训练计时继续。
 - **后台与通知**
   - 前台服务 + `PARTIAL_WAKE_LOCK`，锁屏/切后台持续播放。
   - 常驻通知显示段落、剩余时间、进度，并提供暂停/继续、下一段、停止。
@@ -47,13 +52,13 @@ PaceBeat 是一个受 **RunBeat（com.voyago.runbeat）** 启发的原生 Androi
 
 ### 直接安装
 
-已签名的 release APK：[releases/PaceBeat-1.0.0.apk](releases/PaceBeat-1.0.0.apk)
+已签名的 2.0 release APK：[releases/PaceBeat-2.0.apk](releases/PaceBeat-2.0.apk)
 
 ```bash
-adb install -r releases/PaceBeat-1.0.0.apk
+adb install -r releases/PaceBeat-2.0.apk
 ```
 
-也可以直接把 `releases/PaceBeat-1.0.0.apk` 发送到手机安装。最低 Android 7.0（API 24）。
+也可以直接把 `releases/PaceBeat-2.0.apk` 发送到手机安装。最低 Android 7.0（API 24）。
 
 ### 从源码构建
 
@@ -82,7 +87,10 @@ app/src/main/java/com/wl/pacebeat/
 ├── MainActivity.kt                 # 单 Activity + Compose 入口
 ├── audio/
 │   ├── ClickSynth.kt               # 程序化 PCM 鼓点合成
-│   └── MetronomeEngine.kt          # AudioTrack 静态循环播放
+│   ├── MetronomeEngine.kt          # AudioTrack 静态循环播放
+│   ├── AudioPreview.kt             # 有限时长试听与清理
+│   ├── CountdownAudio.kt           # 人声、提示音、短音乐、本地倒数
+│   └── LocalAudioStore.kt          # 本地音频导入与内部存储
 ├── data/
 │   ├── Models.kt                   # Segment / WorkoutPlan / 设置
 │   ├── PlanPresets.kt              # 7 种训练模板生成器
@@ -95,8 +103,10 @@ app/src/main/java/com/wl/pacebeat/
 ├── ui/
 │   ├── HomeScreen.kt               # 首页 / 分段列表 / 滑动删除
 │   ├── RunScreen.kt                # 训练页 / 完成页
-│   ├── PlanSheets.kt               # 模板选择、参数配置、分段编辑
-│   ├── SettingsSheet.kt            # 设置与音效选择
+│   ├── PlanSheets.kt               # 模板选择、参数配置、计划命名
+│   ├── SegmentEditor.kt            # 分段与倒数设置
+│   ├── SoundPickerSheet.kt         # 音色选择与试听
+│   ├── SettingsSheet.kt            # 全局设置
 │   ├── Components.kt               # 主题化通用组件
 │   └── theme/                      # 颜色、字体、Material 3 主题
 └── viewmodel/AppViewModel.kt       # UI 状态与训练计划
@@ -113,7 +123,8 @@ app/src/main/java/com/wl/pacebeat/
 
 ## 验证
 
-- `./gradlew testReleaseUnitTest`：多计划创建/切换/删除与编辑隔离、同名计划、计划 JSON 往返与旧版格式迁移、计划模板完整性、所有音色可生成非静音 PCM、1/2–1/4 拍组的小节采样数、28 个采样资源完整性。
+- `./gradlew testDebugUnitTest lintDebug`：多计划创建/切换/重命名/删除与编辑隔离、计划 JSON 往返和旧版倒数迁移、分段音色继承、倒数边界与合成音频、计划模板和音色资源完整性。
+- `./gradlew connectedDebugAndroidTest`（需设备或模拟器）：自动切段应用音色、倒数暂停/继续、跳段和重置清理、全局与临时音色隔离、试听结束恢复、音频导入和无效文件清理。
 - 已在 Android 17（API 37）模拟器上完成安装、启动、权限、训练开始、暂停/继续、下一段、通知操作、模板应用、分段增删、完成页、节拍数切换、音色与打击乐组合切换、长按下一段和长按停止的冒烟测试。
 - Release APK 通过 `zipalign -c -P 16` 16 KB 对齐校验与 `apksigner verify`。
 

@@ -11,6 +11,19 @@ import org.junit.Test
 
 class PlanLibraryTest {
     @Test
+    fun renamingOnlyChangesTargetNameAndPreservesSelectionAndSoundConfiguration() {
+        val first = PlanPresets.build(PlanType.EASY, "同名计划")
+        val second = PlanPresets.build(PlanType.AEROBIC, "同名计划")
+        val original = PlanLibrary(listOf(first, second), second.id)
+        val renamed = original.rename(first.id, "  周末轻松跑  ")
+        assertEquals(first.copy(name = "周末轻松跑"), renamed.plans.first())
+        assertEquals(second, renamed.selectedPlan)
+        assertEquals(original, original.rename(first.id, "  "))
+        assertEquals(original, original.rename("missing", "新名称"))
+        assertEquals(24, original.rename(first.id, "长".repeat(30)).plans.first().name.length)
+    }
+
+    @Test
     fun deletingSelectedPlanSelectsNextOrPreviousNeighbor() {
         val plans = listOf(PlanType.EASY, PlanType.AEROBIC, PlanType.INTERVALS)
             .map { PlanPresets.build(it) }

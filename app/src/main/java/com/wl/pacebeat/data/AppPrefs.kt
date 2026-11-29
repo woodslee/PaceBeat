@@ -6,9 +6,10 @@ class AppPrefs(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("pacebeat_prefs", Context.MODE_PRIVATE)
 
     fun loadPlans(): PlanLibrary {
-        PlanCodec.decodeLibrary(prefs.getString(KEY_PLANS, null))?.let { return it }
+        val legacyVoice = prefs.getBoolean(KEY_VOICE, true)
+        PlanCodec.decodeLibrary(prefs.getString(KEY_PLANS, null), legacyVoice)?.let { return it }
         // Upgrade the former single-plan store without losing user edits.
-        val decoded = PlanCodec.decode(prefs.getString(KEY_PLAN, null))
+        val decoded = PlanCodec.decode(prefs.getString(KEY_PLAN, null), legacyVoice)
         val plan = decoded ?: PlanPresets.build(
             type = PlanType.AEROBIC,
             name = "今日有氧",

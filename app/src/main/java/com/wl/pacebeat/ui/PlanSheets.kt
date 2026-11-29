@@ -19,12 +19,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -50,15 +47,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wl.pacebeat.data.PlanConfig
 import com.wl.pacebeat.data.PlanPresets
 import com.wl.pacebeat.data.PlanType
-import com.wl.pacebeat.data.Segment
-import com.wl.pacebeat.data.SoundCategory
-import com.wl.pacebeat.data.SoundProfile
 import com.wl.pacebeat.data.defaultConfig
 import com.wl.pacebeat.data.formatClock
 import com.wl.pacebeat.ui.theme.Background
@@ -69,7 +62,6 @@ import com.wl.pacebeat.ui.theme.InkFaint
 import com.wl.pacebeat.ui.theme.InkSoft
 import com.wl.pacebeat.ui.theme.Orange
 import com.wl.pacebeat.ui.theme.OrangeSoft
-import com.wl.pacebeat.ui.theme.Panel
 import com.wl.pacebeat.ui.theme.Track
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -432,24 +424,26 @@ private fun CheckLine(label: String, checked: Boolean, modifier: Modifier = Modi
 @Composable
 fun BlankNameDialog(
     onConfirm: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    initialName: String = "",
+    title: String = "新建计划",
+    confirmLabel: String = "创建",
+    description: String? = "先给计划起个名字，然后自由添加训练分段。"
 ) {
-    var name by remember { mutableStateOf("") }
+    var name by remember(initialName) { mutableStateOf(initialName) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = CardWhite,
         shape = MaterialTheme.shapes.large,
         title = {
-            Text("新建计划", style = MaterialTheme.typography.headlineMedium, color = Ink)
+            Text(title, style = MaterialTheme.typography.headlineMedium, color = Ink)
         },
         text = {
             Column {
-                Text(
-                    "先给计划起个名字，然后自由添加训练分段。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = InkSoft
-                )
-                Spacer(Modifier.height(14.dp))
+                if (description != null) {
+                    Text(description, style = MaterialTheme.typography.bodyMedium, color = InkSoft)
+                    Spacer(Modifier.height(14.dp))
+                }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(24) },
@@ -472,218 +466,11 @@ fun BlankNameDialog(
                 onClick = { if (name.isNotBlank()) onConfirm(name.trim()) },
                 enabled = name.isNotBlank()
             ) {
-                Text("创建", color = if (name.isNotBlank()) Orange else InkFaint, fontWeight = FontWeight.Bold)
+                Text(confirmLabel, color = if (name.isNotBlank()) Orange else InkFaint, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("取消", color = InkSoft) }
         }
     )
-}
-
-@Composable
-fun SegmentEditorDialog(
-    initial: Segment?,
-    onSave: (Segment) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var name by remember { mutableStateOf(initial?.name ?: "") }
-    val initialDuration = initial?.durationSec ?: 300
-    var minutes by remember { mutableStateOf(((initialDuration + 59) / 60).coerceIn(1, 90)) }
-    var spm by remember { mutableStateOf(initial?.spm ?: 165) }
-    val durationSec = minutes * 60
-    val valid = name.isNotBlank()
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = CardWhite,
-        shape = MaterialTheme.shapes.large,
-        title = {
-            Text(if (initial == null) "添加分段" else "编辑分段", style = MaterialTheme.typography.headlineMedium, color = Ink)
-        },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it.take(28) },
-                    label = { Text("分段名称", color = InkSoft) },
-                    placeholder = { Text("例如：有氧巡航", color = InkFaint) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Orange,
-                        unfocusedBorderColor = Divider,
-                        focusedTextColor = Ink,
-                        unfocusedTextColor = Ink,
-                        cursorColor = Orange
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(16.dp))
-                Text("时长（分钟）", style = MaterialTheme.typography.labelLarge, color = InkSoft)
-                Spacer(Modifier.height(8.dp))
-                NumberStepper(minutes, 1, 90, 1, " 分钟") { minutes = it }
-                Spacer(Modifier.height(18.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("目标步频", style = MaterialTheme.typography.labelLarge, color = InkSoft)
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        "$spm SPM",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Orange,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                PaceSlider(
-                    value = spm.toFloat(),
-                    onValueChange = { spm = it.toInt() },
-                    valueRange = 100f..240f,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                if (!valid) return@TextButton
-                onSave(
-                    Segment(
-                        id = initial?.id ?: java.util.UUID.randomUUID().toString(),
-                        name = name.trim(),
-                        durationSec = durationSec,
-                        spm = spm
-                    )
-                )
-            }, enabled = valid) {
-                Text("保存", color = if (valid) Orange else InkFaint, fontWeight = FontWeight.Bold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消", color = InkSoft) }
-        }
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun SoundPickerSheet(
-    selected: SoundProfile,
-    beatsPerBar: Int,
-    onSelect: (SoundProfile) -> Unit,
-    onBeatsChange: (Int) -> Unit,
-    onDismiss: () -> Unit
-) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Background,
-        contentColor = Ink,
-        dragHandle = { androidx.compose.material3.BottomSheetDefaults.DragHandle(color = Track) }
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 20.dp)
-        ) {
-            Text("节拍音乐", style = MaterialTheme.typography.headlineMedium, color = Ink)
-            Spacer(Modifier.height(16.dp))
-
-            PaceCard(padding = PaddingValues(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("节拍数", style = MaterialTheme.typography.titleMedium, color = Ink)
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        "1/$beatsPerBar",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Orange
-                    )
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(2, 3, 4).forEach { beats ->
-                        val active = beats == beatsPerBar
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (active) Orange else Panel)
-                                .clickable { onBeatsChange(beats) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                "1/$beats",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (active) Color.White else InkSoft
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(20.dp))
-            Text("节拍音色", style = MaterialTheme.typography.titleLarge, color = Ink)
-            Spacer(Modifier.height(10.dp))
-            SoundCategory.entries.forEach { category ->
-                Text(
-                    category.label,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = InkSoft,
-                    modifier = Modifier.padding(top = 6.dp, bottom = 8.dp)
-                )
-            SoundProfile.entries.filter { it.category == category }.forEach { profile ->
-                val active = profile.id == selected.id
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 10.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(if (active) OrangeSoft else CardWhite)
-                        .border(
-                            width = 1.dp,
-                            color = if (active) Orange else Divider,
-                            shape = RoundedCornerShape(18.dp)
-                        )
-                        .clickable { onSelect(profile) }
-                        .padding(horizontal = 15.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(if (active) Orange else Panel),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Rounded.GraphicEq,
-                            null,
-                            tint = if (active) Color.White else InkSoft,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            profile.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (active) Orange else Ink
-                        )
-                        Text(profile.detail, style = MaterialTheme.typography.bodyMedium, color = InkFaint)
-                    }
-                    if (active) {
-                        Icon(
-                            Icons.Rounded.Check,
-                            contentDescription = null,
-                            tint = Orange,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-            }
-            }
-        }
-    }
 }

@@ -22,6 +22,7 @@ import androidx.core.app.ServiceCompat
 import com.wl.pacebeat.MainActivity
 import com.wl.pacebeat.R
 import com.wl.pacebeat.audio.MetronomeEngine
+import com.wl.pacebeat.audio.CountdownAudio
 import com.wl.pacebeat.data.PlanCodec
 import com.wl.pacebeat.data.PlanType
 import com.wl.pacebeat.data.PlayerSettings
@@ -30,7 +31,6 @@ import com.wl.pacebeat.data.SoundProfile
 import com.wl.pacebeat.data.WorkoutPlan
 import com.wl.pacebeat.data.formatRemaining
 import java.util.Locale
-import kotlin.math.ceil
 
 class MetronomeService : Service() {
 
@@ -50,7 +50,13 @@ class MetronomeService : Service() {
     private var sessionStartedAt = 0L
     private var pauseStartedAt = 0L
     private var pausedTotalMs = 0L
-    private var lastCountdownSecond = -1
+    private lateinit var countdownAudio: CountdownAudio
+    private var previewMuted = false
+    private val endPreview = Runnable {
+        previewMuted = false
+        applyVolumes()
+        PlaybackBus.update { it.copy(previewing = false) }
+    }
     private var lastNotificationAt = 0L
     private var lastNotifiedSecond = -1
     private var foregroundStarted = false
@@ -63,6 +69,7 @@ class MetronomeService : Service() {
             if (!active || completed) return
             if (paused) return
             val segment = plan.segments.getOrNull(index) ?: return
+            val effective = segment.effectiveSettings(settings)
             val now = SystemClock.elapsedRealtime()
             val elapsed = (now - startedAt).coerceAtLeast(0L)
             val remaining = segment.durationMs - elapsed
@@ -72,7 +79,7 @@ class MetronomeService : Service() {
             }
             val beatDuration = 60_000.0 / segment.spm.coerceAtLeast(1)
             val beatIndex = ((now - beatBaseAt) / beatDuration).toInt()
-                .coerceIn(0, Int.MAX_VALUE) % settings.beatsPerBar.coerceIn(2, 4)
+                .coerceIn(0, Int.MAX_VALUE) % effective.beatsPerBar.coerceIn(2, 4)
             val totalElapsed = plan.segments.take(index).sumOf { it.durationMs } + elapsed
             PlaybackBus.update {
                 it.copy(
@@ -87,11 +94,12 @@ class MetronomeService : Service() {
                     beatIndex = beatIndex,
                     elapsedMs = totalElapsed,
                     actualElapsedMs = activeElapsedMs(now),
-                    soundId = settings.soundId,
+                    soundId = effective.soundId,
                     volume = settings.volume,
                     multiplier = settings.multiplier,
                     voice = settings.voice,
-                    beatsPerBar = settings.beatsPerBar
+                    beatsPerBar = effective.beatsPerBar,
+                    countdownSecond = segment.countdown.remainingSecond(remaining)
                 )
             }
             handleCountdown(remaining)
@@ -104,6 +112,7 @@ class MetronomeService : Service() {
         super.onCreate()
         createNotificationChannel()
         initTts()
+        countdownAudio = CountdownAudio(applicationContext) { Log.w(TAG, it) }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -125,6 +134,15 @@ class MetronomeService : Service() {
             ACTION_SET_VOICE -> setVoice(intent.getBooleanExtra(EXTRA_VOICE, settings.voice))
             ACTION_SET_BPM -> setBpm(intent.getIntExtra(EXTRA_BPM, 160))
             ACTION_SET_BEATS -> setBeatsPerBar(intent.getIntExtra(EXTRA_BEATS, settings.beatsPerBar))
+            ACTION_APPLY_SOUND -> applySound(
+                intent.getStringExtra(EXTRA_SOUND) ?: settings.soundId,
+                intent.getIntExtra(EXTRA_BEATS, settings.beatsPerBar),
+                intent.getBooleanExtra(EXTRA_SESSION_ONLY, false)
+            )
+            ACTION_PREVIEW -> setPreview(
+                intent.getBooleanExtra(EXTRA_PREVIEW_ACTIVE, false),
+                intent.getIntExtra(EXTRA_PREVIEW_DURATION, 3000)
+            )
             else -> Unit
         }
         return START_NOT_STICKY
@@ -136,6 +154,7 @@ class MetronomeService : Service() {
         handler.removeCallbacksAndMessages(null)
         engine?.stop()
         engine = null
+        countdownAudio.close()
         runCatching { tts?.stop() }
         runCatching { tts?.shutdown() }
         tts = null
@@ -177,6 +196,8 @@ class MetronomeService : Service() {
     }
 
     private fun startSegment(newIndex: Int, announce: Boolean) {
+        stopCountdown()
+        runCatching { tts?.stop() }
         if (newIndex !in plan.segments.indices) {
             completeSession()
             return
@@ -184,7 +205,6 @@ class MetronomeService : Service() {
         index = newIndex
         paused = false
         completed = false
-        lastCountdownSecond = -1
         lastNotifiedSecond = -1
         val now = SystemClock.elapsedRealtime()
         if (pauseStartedAt > 0L) {
@@ -194,13 +214,14 @@ class MetronomeService : Service() {
         startedAt = now
         beatBaseAt = now
         val segment = plan.segments[index]
+        val effective = segment.effectiveSettings(settings)
         val currentEngine = engine ?: MetronomeEngine(applicationContext).also { engine = it }
         currentEngine.start(
             bpm = segment.spm,
-            profile = settings.sound,
+            profile = effective.sound,
             boost = settings.multiplier,
-            volume = settings.volume,
-            beatsPerBar = settings.beatsPerBar
+            volume = if (previewMuted) 0f else settings.volume,
+            beatsPerBar = effective.beatsPerBar
         )
         PlaybackBus.update {
             it.copy(
@@ -214,11 +235,12 @@ class MetronomeService : Service() {
                 bpm = segment.spm,
                 beatIndex = 0,
                 elapsedMs = plan.segments.take(index).sumOf { it.durationMs },
-                soundId = settings.soundId,
+                soundId = effective.soundId,
                 volume = settings.volume,
                 multiplier = settings.multiplier,
                 voice = settings.voice,
-                beatsPerBar = settings.beatsPerBar
+                beatsPerBar = effective.beatsPerBar,
+                countdownSecond = null
             )
         }
         updateNotification(force = true)
@@ -239,6 +261,8 @@ class MetronomeService : Service() {
         pauseStartedAt = SystemClock.elapsedRealtime()
         handler.removeCallbacks(ticker)
         engine?.pause()
+        countdownAudio.pause()
+        runCatching { tts?.stop() }
         PlaybackBus.update {
             it.copy(paused = true, active = true, remainingMs = pauseRemainingMs)
         }
@@ -256,7 +280,7 @@ class MetronomeService : Service() {
         }
         startedAt = now - (segment.durationMs - pauseRemainingMs).coerceAtLeast(0L)
         beatBaseAt = now
-        lastCountdownSecond = -1
+        countdownAudio.resume()
         engine?.resume()
         PlaybackBus.update { it.copy(paused = false, active = true) }
         updateNotification(force = true)
@@ -267,8 +291,8 @@ class MetronomeService : Service() {
     private fun resetSession() {
         if (!active || completed) return
         val segment = plan.segments.getOrNull(index) ?: return
-        speak("重新开始。${segment.name}")
         startSegment(index, announce = false)
+        speak("重新开始。${segment.name}")
     }
 
     private fun advance(auto: Boolean) {
@@ -286,6 +310,7 @@ class MetronomeService : Service() {
         paused = false
         val actualElapsed = activeElapsedMs(SystemClock.elapsedRealtime())
         handler.removeCallbacks(ticker)
+        stopCountdown()
         engine?.stop()
         PlaybackBus.update {
             it.copy(
@@ -293,6 +318,7 @@ class MetronomeService : Service() {
                 paused = false,
                 completed = true,
                 remainingMs = 0L,
+                countdownSecond = null,
                 beatIndex = 0,
                 elapsedMs = plan.segments.sumOf { segment -> segment.durationMs },
                 actualElapsedMs = actualElapsed,
@@ -317,6 +343,8 @@ class MetronomeService : Service() {
         paused = false
         completed = false
         handler.removeCallbacksAndMessages(null)
+        previewMuted = false
+        countdownAudio.stop()
         engine?.stop()
         engine = null
         runCatching { tts?.stop() }
@@ -331,10 +359,7 @@ class MetronomeService : Service() {
         val safe = value.coerceIn(2, 4)
         if (settings.beatsPerBar == safe) return
         settings = settings.copy(beatsPerBar = safe)
-        engine?.setBeatsPerBar(safe)
-        beatBaseAt = SystemClock.elapsedRealtime()
-        PlaybackBus.update { it.copy(beatsPerBar = safe) }
-        updateNotification(force = true)
+        refreshSound()
     }
 
     private fun activeElapsedMs(now: Long): Long {
@@ -346,16 +371,13 @@ class MetronomeService : Service() {
     private fun setVolume(value: Float) {
         val safe = value.coerceIn(0f, 1f)
         settings = settings.copy(volume = safe)
-        engine?.setVolume(safe)
+        applyVolumes()
         PlaybackBus.update { it.copy(volume = safe) }
     }
 
     private fun setSound(soundId: String) {
         settings = settings.copy(soundId = SoundProfile.fromId(soundId).id)
-        engine?.setProfile(settings.sound)
-        beatBaseAt = SystemClock.elapsedRealtime()
-        PlaybackBus.update { it.copy(soundId = settings.soundId) }
-        updateNotification(force = true)
+        refreshSound()
     }
 
     private fun setBoost(value: Int) {
@@ -391,18 +413,59 @@ class MetronomeService : Service() {
     }
 
     private fun handleCountdown(remainingMs: Long) {
-        if (!settings.voice) return
-        val seconds = ceil(remainingMs / 1000.0).toInt()
-        if (seconds in 1..3 && seconds != lastCountdownSecond) {
-            lastCountdownSecond = seconds
-            speak(
-                when (seconds) {
-                    3 -> "三"
-                    2 -> "二"
-                    else -> "一"
-                }
-            )
+        val config = plan.segments.getOrNull(index)?.countdown ?: return
+        if (config.remainingSecond(remainingMs) == null) {
+            if (countdownAudio.isActive) stopCountdown()
+            return
         }
+        if (!countdownAudio.isActive) {
+            runCatching { tts?.stop() }
+            countdownAudio.start(config, remainingMs, if (previewMuted) 0f else settings.volume)
+            applyVolumes()
+        } else {
+            countdownAudio.tick(remainingMs)
+        }
+    }
+
+    private fun stopCountdown() {
+        countdownAudio.stop()
+        applyVolumes()
+    }
+
+    private fun applyVolumes() {
+        engine?.setVolume(if (previewMuted) 0f else settings.volume * if (countdownAudio.isActive) 0.25f else 1f)
+        countdownAudio.setVolume(if (previewMuted) 0f else settings.volume)
+    }
+
+    private fun setPreview(enabled: Boolean, duration: Int) {
+        handler.removeCallbacks(endPreview)
+        previewMuted = enabled
+        PlaybackBus.update { it.copy(previewing = enabled) }
+        if (enabled) handler.postDelayed(endPreview, duration.coerceIn(100, 10000).toLong() + 500)
+        applyVolumes()
+    }
+
+    private fun applySound(soundId: String, beats: Int, sessionOnly: Boolean) {
+        val safeSound = SoundProfile.fromId(soundId).id
+        val safeBeats = beats.coerceIn(2, 4)
+        if (sessionOnly) {
+            plan = plan.copy(segments = plan.segments.mapIndexed { i, segment ->
+                if (i == index) segment.copy(soundId = safeSound, beatsPerBar = safeBeats) else segment
+            })
+        } else {
+            settings = settings.copy(soundId = safeSound, beatsPerBar = safeBeats)
+        }
+        refreshSound()
+    }
+
+    private fun refreshSound() {
+        val effective = plan.segments.getOrNull(index)?.effectiveSettings(settings) ?: settings
+        engine?.setProfile(effective.sound)
+        engine?.setBeatsPerBar(effective.beatsPerBar)
+        beatBaseAt = SystemClock.elapsedRealtime()
+        applyVolumes()
+        PlaybackBus.update { it.copy(soundId = effective.soundId, beatsPerBar = effective.beatsPerBar, segments = plan.segments) }
+        updateNotification(force = true)
     }
 
     private fun acquireWakeLock() {
@@ -560,6 +623,8 @@ class MetronomeService : Service() {
         const val ACTION_SET_VOICE = "com.wl.pacebeat.action.SET_VOICE"
         const val ACTION_SET_BPM = "com.wl.pacebeat.action.SET_BPM"
         const val ACTION_SET_BEATS = "com.wl.pacebeat.action.SET_BEATS"
+        const val ACTION_APPLY_SOUND = "com.wl.pacebeat.action.APPLY_SOUND"
+        const val ACTION_PREVIEW = "com.wl.pacebeat.action.PREVIEW"
 
         const val EXTRA_PLAN = "plan"
         const val EXTRA_SOUND = "sound"
@@ -568,6 +633,9 @@ class MetronomeService : Service() {
         const val EXTRA_VOICE = "voice"
         const val EXTRA_BPM = "bpm"
         const val EXTRA_BEATS = "beats"
+        const val EXTRA_SESSION_ONLY = "session_only"
+        const val EXTRA_PREVIEW_ACTIVE = "preview_active"
+        const val EXTRA_PREVIEW_DURATION = "preview_duration"
 
         private const val CHANNEL_ID = "pacebeat_playback"
         private const val NOTIFICATION_ID = 1001
