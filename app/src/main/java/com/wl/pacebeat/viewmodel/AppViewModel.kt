@@ -11,6 +11,7 @@ import androidx.lifecycle.AndroidViewModel
 import com.wl.pacebeat.data.AppPrefs
 import com.wl.pacebeat.data.PlanCodec
 import com.wl.pacebeat.data.PlanConfig
+import com.wl.pacebeat.data.PlanLibrary
 import com.wl.pacebeat.data.PlanPresets
 import com.wl.pacebeat.data.PlanType
 import com.wl.pacebeat.data.PlayerSettings
@@ -28,12 +29,17 @@ enum class AppScreen {
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val prefs = AppPrefs(application)
 
-    var plan by mutableStateOf(prefs.loadPlan())
-        private set
+    private var library by mutableStateOf(prefs.loadPlans())
+    val plans: List<WorkoutPlan> get() = library.plans
+    val plan: WorkoutPlan get() = library.selectedPlan
     var settings by mutableStateOf(prefs.loadSettings())
         private set
     var screen by mutableStateOf(AppScreen.HOME)
         private set
+
+    init {
+        prefs.savePlans(library)
+    }
 
     fun startPlayback(context: Context) {
         if (!plan.hasContent) return
@@ -76,8 +82,30 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun applyPlan(newPlan: WorkoutPlan) {
-        plan = newPlan
-        prefs.savePlan(newPlan)
+        updateLibrary(library.updateSelected(newPlan))
+    }
+
+    fun createPlan(newPlan: WorkoutPlan) {
+        updateLibrary(library.create(newPlan))
+    }
+
+    fun selectPlan(id: String) {
+        val playback = PlaybackBus.state.value
+        if (playback.active && !playback.completed) return
+        updateLibrary(library.select(id))
+    }
+
+    fun deletePlan(id: String): Boolean {
+        val playback = PlaybackBus.state.value
+        if (playback.active && !playback.completed) return false
+        if (plans.none { it.id == id }) return false
+        updateLibrary(library.delete(id))
+        return true
+    }
+
+    private fun updateLibrary(newLibrary: PlanLibrary) {
+        library = newLibrary
+        prefs.savePlans(newLibrary)
     }
 
     fun applyPreset(type: PlanType, config: PlanConfig, name: String? = null) {
@@ -147,10 +175,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val current = PlaybackBus.state.value
         val segment = current.current ?: return
         val updatedSegment = segment.copy(spm = safe)
-        plan = plan.copy(
+        applyPlan(plan.copy(
             segments = plan.segments.map { if (it.id == segment.id) updatedSegment else it }
-        )
-        prefs.savePlan(plan)
+        ))
         send(context, MetronomeService.ACTION_SET_BPM) {
             putExtra(MetronomeService.EXTRA_BPM, safe)
         }

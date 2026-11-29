@@ -156,10 +156,13 @@ private fun TypeTile(type: PlanType, modifier: Modifier = Modifier, onClick: () 
 @Composable
 fun PlanConfigSheet(
     type: PlanType,
-    onApply: (PlanConfig) -> Unit,
+    creating: Boolean,
+    onApply: (PlanConfig, String?) -> Unit,
     onDismiss: () -> Unit
 ) {
     var config by remember(type) { mutableStateOf(defaultConfig(type)) }
+    var name by remember(type, creating) { mutableStateOf("") }
+    val validName = !creating || name.isNotBlank()
     val total = PlanPresets.totalSeconds(type, config)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -194,6 +197,26 @@ fun PlanConfigSheet(
             }
 
             Spacer(Modifier.height(20.dp))
+
+            if (creating) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(24) },
+                    label = { Text("计划名称") },
+                    placeholder = { Text("例如：周末${type.label}", color = InkFaint) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Orange,
+                        unfocusedBorderColor = Divider,
+                        focusedTextColor = Ink,
+                        unfocusedTextColor = Ink,
+                        cursorColor = Orange
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(20.dp))
+            }
 
             PaceCard(padding = PaddingValues(16.dp)) {
                 if (type == PlanType.INTERVALS) {
@@ -267,10 +290,13 @@ fun PlanConfigSheet(
 
             Spacer(Modifier.height(18.dp))
             PrimaryPillButton(
-                text = "应用计划",
+                text = if (creating) "创建计划" else "应用计划",
                 modifier = Modifier.fillMaxWidth(),
+                enabled = validName,
                 icon = Icons.Rounded.Add
-            ) { onApply(config) }
+            ) {
+                if (validName) onApply(config, if (creating) name.trim() else null)
+            }
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                 Text("取消", color = InkSoft, style = MaterialTheme.typography.labelLarge)
@@ -514,11 +540,6 @@ fun SegmentEditorDialog(
                     valueRange = 100f..240f,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text(
-                    "建议：轻松跑 155–170，节奏跑 170–185，间歇冲刺 185–200。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = InkFaint
-                )
             }
         },
         confirmButton = {
@@ -567,12 +588,7 @@ fun SoundPickerSheet(
                 .padding(bottom = 20.dp)
         ) {
             Text("节拍音乐", style = MaterialTheme.typography.headlineMedium, color = Ink)
-            Text(
-                "节拍数决定重音循环。所有音色均保存在本地。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = InkSoft,
-                modifier = Modifier.padding(top = 4.dp, bottom = 16.dp)
-            )
+            Spacer(Modifier.height(16.dp))
 
             PaceCard(padding = PaddingValues(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -35,7 +35,8 @@ data class Segment(
 data class WorkoutPlan(
     val name: String,
     val type: PlanType,
-    val segments: List<Segment>
+    val segments: List<Segment>,
+    val id: String = UUID.randomUUID().toString()
 ) {
     val totalSeconds: Int get() = segments.sumOf { it.durationSec }
     val totalLabel: String get() = formatTotal(totalSeconds)

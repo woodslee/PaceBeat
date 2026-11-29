@@ -17,11 +17,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -77,12 +75,7 @@ fun SettingsSheet(
                 .padding(bottom = 18.dp)
         ) {
             Text("设置", style = MaterialTheme.typography.headlineLarge, color = Ink)
-            Text(
-                "纯节拍器会与其它音乐共存，不会抢占音频焦点。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = InkSoft,
-                modifier = Modifier.padding(top = 4.dp, bottom = 18.dp)
-            )
+            Spacer(Modifier.height(18.dp))
 
             PaceCard(padding = PaddingValues(16.dp)) {
                 Row(
@@ -144,7 +137,7 @@ fun SettingsSheet(
 
             Spacer(Modifier.height(14.dp))
 
-            PaceCard(padding = PaddingValues(16.dp)) {
+            PaceCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
@@ -165,30 +158,6 @@ fun SettingsSheet(
                         )
                     }
                 }
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    "所有训练计划与偏好只保存在这台设备上。应用不申请网络权限，也不会上传任何训练数据。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = InkSoft
-                )
-            }
-
-            Spacer(Modifier.height(14.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(OrangeSoft)
-                    .padding(14.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                Icon(Icons.Rounded.Info, null, tint = Orange, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(9.dp))
-                Text(
-                    "跑步时请保持适中音量，留意周围环境；如感到不适请立即停止并休息。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = InkSoft
-                )
             }
 
             Spacer(Modifier.height(6.dp))

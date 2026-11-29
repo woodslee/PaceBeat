@@ -9,9 +9,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -28,8 +30,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -39,14 +44,18 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -63,7 +72,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,6 +84,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.core.content.ContextCompat
 import com.wl.pacebeat.data.PlanType
+import com.wl.pacebeat.data.PlanPresets
 import com.wl.pacebeat.data.Segment
 import com.wl.pacebeat.data.WorkoutPlan
 import com.wl.pacebeat.data.formatRemaining
@@ -91,6 +105,7 @@ import com.wl.pacebeat.viewmodel.AppViewModel
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     vm: AppViewModel,
@@ -100,7 +115,11 @@ fun HomeScreen(
     val plan = vm.plan
     val settings = vm.settings
     val sessionActive = playback.active && !playback.completed
-    val listState = rememberLazyListState()
+    val listState = androidx.compose.runtime.key(plan.id) { rememberLazyListState() }
+    val planTabsState = rememberLazyListState()
+    LaunchedEffect(plan.id) {
+        planTabsState.animateScrollToItem(vm.plans.indexOfFirst { it.id == plan.id })
+    }
     val reorderScope = rememberCoroutineScope()
     val density = LocalDensity.current
     var draggingSegmentId by remember { mutableStateOf<String?>(null) }
@@ -146,13 +165,15 @@ fun HomeScreen(
     }
 
     var showTypePicker by remember { mutableStateOf(false) }
-    var pickerIncludesBlank by remember { mutableStateOf(false) }
+    var creatingPlan by remember { mutableStateOf(false) }
     var configType by remember { mutableStateOf<PlanType?>(null) }
     var showBlankName by remember { mutableStateOf(false) }
     var showAddSegment by remember { mutableStateOf(false) }
     var editingSegment by remember { mutableStateOf<Segment?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var showSoundPicker by remember { mutableStateOf(false) }
+    var planMenuId by remember { mutableStateOf<String?>(null) }
+    var deletingPlan by remember { mutableStateOf<WorkoutPlan?>(null) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -241,16 +262,55 @@ fun HomeScreen(
         Spacer(Modifier.height(20.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                modifier = Modifier
-                    .height(44.dp)
-                    .clip(CircleShape)
-                    .background(OrangeSoft)
-                    .border(1.5.dp, Orange, CircleShape)
-                    .padding(horizontal = 20.dp),
-                verticalAlignment = Alignment.CenterVertically
+            LazyRow(
+                state = planTabsState,
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("今日训练", style = MaterialTheme.typography.labelLarge, color = Orange)
+                items(vm.plans, key = { it.id }) { savedPlan ->
+                    val selected = savedPlan.id == plan.id
+                    Box {
+                        Row(
+                            modifier = Modifier
+                                .height(44.dp)
+                                .clip(CircleShape)
+                                .background(if (selected) OrangeSoft else CardWhite)
+                                .border(1.dp, if (selected) Orange else Divider, CircleShape)
+                                .semantics { this.selected = selected }
+                                .combinedClickable(
+                                    role = Role.Tab,
+                                    onClick = { guardRunning { vm.selectPlan(savedPlan.id) } },
+                                    onLongClickLabel = "删除计划",
+                                    onLongClick = { guardRunning { planMenuId = savedPlan.id } }
+                                )
+                                .padding(horizontal = 18.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                if (savedPlan.id == vm.plans.first().id) "今日训练" else savedPlan.name,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (selected) Orange else InkSoft,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.widthIn(max = 140.dp)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = planMenuId == savedPlan.id,
+                            onDismissRequest = { planMenuId = null },
+                            containerColor = CardWhite
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("删除计划", color = Danger) },
+                                leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = Danger) },
+                                onClick = {
+                                    planMenuId = null
+                                    guardRunning { deletingPlan = savedPlan }
+                                }
+                            )
+                        }
+                    }
+                }
             }
             Row(
                 modifier = Modifier
@@ -259,7 +319,7 @@ fun HomeScreen(
                     .dashedBorder(Divider, cornerRadius = 22.dp)
                     .clickable {
                         guardRunning {
-                            pickerIncludesBlank = true
+                            creatingPlan = true
                             showTypePicker = true
                         }
                     }
@@ -272,7 +332,14 @@ fun HomeScreen(
             }
         }
 
-        Spacer(Modifier.height(24.dp))
+        Text(
+            plan.name,
+            style = MaterialTheme.typography.titleMedium,
+            color = InkSoft,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 14.dp, bottom = 16.dp)
+        )
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("训练分段", style = MaterialTheme.typography.titleLarge, color = Ink)
@@ -281,10 +348,6 @@ fun HomeScreen(
                 style = MaterialTheme.typography.titleMedium,
                 color = InkFaint
             )
-            Spacer(Modifier.weight(1f))
-            if (plan.segments.size > 1) {
-                Text("拖动排序 · 左滑删除", style = MaterialTheme.typography.labelSmall, color = InkFaint)
-            }
         }
 
         Spacer(Modifier.height(12.dp))
@@ -342,7 +405,7 @@ fun HomeScreen(
                         modifier = Modifier.weight(1f)
                     ) {
                         guardRunning {
-                            pickerIncludesBlank = false
+                            creatingPlan = false
                             showTypePicker = true
                         }
                     }
@@ -357,27 +420,6 @@ fun HomeScreen(
                     )
                 }
             }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                Icons.Rounded.Headphones,
-                null,
-                tint = InkFaint,
-                modifier = Modifier.size(17.dp)
-            )
-            Spacer(Modifier.width(7.dp))
-            Text(
-                "建议佩戴耳机，并保持对环境音的感知",
-                style = MaterialTheme.typography.labelMedium,
-                color = InkFaint
-            )
         }
 
         Row(
@@ -400,6 +442,32 @@ fun HomeScreen(
                 onClick = { requestStart() }
             )
         }
+    }
+
+    deletingPlan?.let { target ->
+        AlertDialog(
+            onDismissRequest = { deletingPlan = null },
+            containerColor = CardWhite,
+            shape = RoundedCornerShape(26.dp),
+            title = { Text("删除计划？", color = Ink) },
+            text = {
+                val next = if (vm.plans.size == 1) "删除后将创建一个空白计划。" else "此操作无法撤销。"
+                Text("确定删除「${target.name}」及其全部分段吗？$next", color = InkSoft)
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    deletingPlan = null
+                    guardRunning {
+                        if (vm.deletePlan(target.id)) {
+                            Toast.makeText(context, "已删除「${target.name}」计划", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }) { Text("删除", color = Danger) }
+            },
+            dismissButton = {
+                TextButton(onClick = { deletingPlan = null }) { Text("取消", color = InkSoft) }
+            }
+        )
     }
 
     if (showSettings) {
@@ -431,7 +499,7 @@ fun HomeScreen(
 
     if (showTypePicker) {
         PlanTypeChooserSheet(
-            includeBlank = pickerIncludesBlank,
+            includeBlank = creatingPlan,
             onPick = { type ->
                 showTypePicker = false
                 if (type == PlanType.BLANK) {
@@ -447,10 +515,16 @@ fun HomeScreen(
     configType?.let { type ->
         PlanConfigSheet(
             type = type,
-            onApply = { config ->
-                vm.applyPreset(type, config)
+            creating = creatingPlan,
+            onApply = { config, name ->
+                if (creatingPlan) {
+                    vm.createPlan(PlanPresets.build(type, name = name, cfg = config))
+                } else {
+                    vm.applyPreset(type, config)
+                }
                 configType = null
-                Toast.makeText(context, "已应用「${type.label}」计划", Toast.LENGTH_SHORT).show()
+                val message = if (creatingPlan) "已创建「$name」计划" else "已应用「${type.label}」计划"
+                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             },
             onDismiss = { configType = null }
         )
@@ -459,7 +533,7 @@ fun HomeScreen(
     if (showBlankName) {
         BlankNameDialog(
             onConfirm = { name ->
-                vm.applyPlan(WorkoutPlan(name = name, type = PlanType.BLANK, segments = emptyList()))
+                vm.createPlan(WorkoutPlan(name = name, type = PlanType.BLANK, segments = emptyList()))
                 showBlankName = false
                 Toast.makeText(context, "计划已创建，开始添加分段吧", Toast.LENGTH_SHORT).show()
             },

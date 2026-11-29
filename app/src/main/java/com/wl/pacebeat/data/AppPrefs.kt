@@ -5,17 +5,23 @@ import android.content.Context
 class AppPrefs(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("pacebeat_prefs", Context.MODE_PRIVATE)
 
-    fun loadPlan(): WorkoutPlan {
+    fun loadPlans(): PlanLibrary {
+        PlanCodec.decodeLibrary(prefs.getString(KEY_PLANS, null))?.let { return it }
+        // Upgrade the former single-plan store without losing user edits.
         val decoded = PlanCodec.decode(prefs.getString(KEY_PLAN, null))
-        return decoded ?: PlanPresets.build(
+        val plan = decoded ?: PlanPresets.build(
             type = PlanType.AEROBIC,
             name = "今日有氧",
             cfg = defaultConfig(PlanType.AEROBIC)
         )
+        return PlanLibrary(listOf(plan))
     }
 
-    fun savePlan(plan: WorkoutPlan) {
-        prefs.edit().putString(KEY_PLAN, PlanCodec.encode(plan)).apply()
+    fun savePlans(library: PlanLibrary) {
+        prefs.edit()
+            .putString(KEY_PLANS, PlanCodec.encodeLibrary(library))
+            .remove(KEY_PLAN)
+            .apply()
     }
 
     fun loadSettings(): PlayerSettings {
@@ -46,6 +52,7 @@ class AppPrefs(context: Context) {
 
     private companion object {
         const val KEY_PLAN = "plan"
+        const val KEY_PLANS = "plans"
         const val KEY_SOUND = "sound"
         const val KEY_VOLUME = "volume"
         const val KEY_MULTIPLIER = "multiplier"
