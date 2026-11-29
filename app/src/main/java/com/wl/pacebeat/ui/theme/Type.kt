@@ -11,14 +11,14 @@ private val Family = FontFamily.SansSerif
 val PaceTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = Family,
-        fontWeight = FontWeight.Black,
+        fontWeight = FontWeight.Bold,
         fontSize = 76.sp,
         lineHeight = 78.sp,
         letterSpacing = (-3).sp
     ),
     displayMedium = TextStyle(
         fontFamily = Family,
-        fontWeight = FontWeight.Black,
+        fontWeight = FontWeight.Bold,
         fontSize = 52.sp,
         lineHeight = 56.sp,
         letterSpacing = (-1.5).sp
@@ -32,15 +32,15 @@ val PaceTypography = Typography(
     ),
     headlineMedium = TextStyle(
         fontFamily = Family,
-        fontWeight = FontWeight.Bold,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 24.sp,
         lineHeight = 30.sp,
         letterSpacing = (-0.3).sp
     ),
     titleLarge = TextStyle(
         fontFamily = Family,
-        fontWeight = FontWeight.Bold,
-        fontSize = 20.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 19.sp,
         lineHeight = 26.sp
     ),
     titleMedium = TextStyle(

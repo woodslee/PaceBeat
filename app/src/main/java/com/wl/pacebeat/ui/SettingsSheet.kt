@@ -74,7 +74,7 @@ fun SettingsSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 18.dp)
         ) {
-            Text("设置", style = MaterialTheme.typography.headlineLarge, color = Ink)
+            Text("设置", style = MaterialTheme.typography.headlineMedium, color = Ink)
             Spacer(Modifier.height(18.dp))
 
             PaceCard(padding = PaddingValues(16.dp)) {
@@ -123,7 +123,7 @@ fun SettingsSheet(
                         values = listOf(1, 2, 3, 4),
                         selected = settings.multiplier,
                         suffix = "x",
-                        modifier = Modifier.width(190.dp)
+                        modifier = Modifier.width(160.dp)
                     ) { onMultiplier(it) }
                 }
                 Spacer(Modifier.height(14.dp))
@@ -141,16 +141,16 @@ fun SettingsSheet(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(52.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
                             .background(Orange),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.GraphicEq, null, tint = Color.White, modifier = Modifier.size(28.dp))
+                        Icon(Icons.Rounded.GraphicEq, null, tint = Color.White, modifier = Modifier.size(24.dp))
                     }
                     Spacer(Modifier.width(13.dp))
                     Column {
-                        Text("PaceBeat", style = MaterialTheme.typography.titleLarge, color = Ink)
+                        Text("PaceBeat", style = MaterialTheme.typography.titleMedium, color = Ink)
                         Text(
                             "版本 ${BuildConfig.VERSION_NAME} · 离线运行",
                             style = MaterialTheme.typography.bodyMedium,

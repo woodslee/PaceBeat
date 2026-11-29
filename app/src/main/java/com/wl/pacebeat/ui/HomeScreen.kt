@@ -66,7 +66,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.zIndex
@@ -230,9 +229,7 @@ fun HomeScreen(
                     Text(
                         "PaceBeat",
                         style = MaterialTheme.typography.headlineLarge.copy(
-                            fontSize = 36.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = (-1.2).sp
+                            letterSpacing = (-0.8).sp
                         ),
                         color = Ink
                     )
@@ -251,7 +248,7 @@ fun HomeScreen(
                 shape = CircleShape,
                 color = CardWhite,
                 border = BorderStroke(1.dp, Divider),
-                modifier = Modifier.size(46.dp)
+                modifier = Modifier.size(44.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(Icons.Rounded.Settings, "设置", tint = Ink, modifier = Modifier.size(22.dp))
@@ -261,11 +258,11 @@ fun HomeScreen(
 
         Spacer(Modifier.height(20.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             LazyRow(
                 state = planTabsState,
                 modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(vm.plans, key = { it.id }) { savedPlan ->
                     val selected = savedPlan.id == plan.id
@@ -283,12 +280,12 @@ fun HomeScreen(
                                     onLongClickLabel = "删除计划",
                                     onLongClick = { guardRunning { planMenuId = savedPlan.id } }
                                 )
-                                .padding(horizontal = 18.dp),
+                                .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 if (savedPlan.id == vm.plans.first().id) "今日训练" else savedPlan.name,
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = if (selected) Orange else InkSoft,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -316,36 +313,37 @@ fun HomeScreen(
                 modifier = Modifier
                     .height(44.dp)
                     .clip(CircleShape)
-                    .dashedBorder(Divider, cornerRadius = 22.dp)
+                    .background(CardWhite)
+                    .border(1.dp, Divider, CircleShape)
                     .clickable {
                         guardRunning {
                             creatingPlan = true
                             showTypePicker = true
                         }
                     }
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Rounded.Add, null, tint = InkSoft, modifier = Modifier.size(17.dp))
+                Icon(Icons.Rounded.Add, null, tint = InkSoft, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("新建计划", style = MaterialTheme.typography.labelLarge, color = InkSoft)
+                Text("新建", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = InkSoft)
             }
         }
 
         Text(
             plan.name,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleLarge,
             color = InkSoft,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 14.dp, bottom = 16.dp)
+            modifier = Modifier.padding(top = 18.dp, bottom = 12.dp)
         )
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("训练分段", style = MaterialTheme.typography.titleLarge, color = Ink)
+            Text("训练分段", style = MaterialTheme.typography.titleMedium, color = Ink)
             Text(
                 "  ·  ${plan.totalLabel}",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.bodyMedium,
                 color = InkFaint
             )
         }
@@ -429,7 +427,7 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             BeatsButton { showSettings = true }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             PrimaryPillButton(
                 text = when {
                     sessionActive && playback.paused -> "继续训练"
@@ -448,7 +446,7 @@ fun HomeScreen(
         AlertDialog(
             onDismissRequest = { deletingPlan = null },
             containerColor = CardWhite,
-            shape = RoundedCornerShape(26.dp),
+            shape = MaterialTheme.shapes.large,
             title = { Text("删除计划？", color = Ink) },
             text = {
                 val next = if (vm.plans.size == 1) "删除后将创建一个空白计划。" else "此操作无法撤销。"
@@ -592,7 +590,7 @@ private fun SegmentCard(
             .fillMaxWidth()
             .offset { IntOffset(0, dragOffsetY.roundToInt()) }
             .zIndex(if (isDragging) 2f else 0f)
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(20.dp))
     ) {
         if (animatedOffset < -0.5f) {
             Box(
@@ -671,19 +669,19 @@ private fun SegmentCard(
                         onEdit()
                     }
                 },
-            padding = PaddingValues(horizontal = 18.dp, vertical = 16.dp)
+            borderColor = Divider.copy(alpha = 0.6f),
+            padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         segment.name,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = Ink
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.height(5.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         "时长 ${segment.durationLabel}",
                         style = MaterialTheme.typography.bodyMedium,
@@ -694,9 +692,9 @@ private fun SegmentCard(
                     Text(
                         "${segment.spm}",
                         style = MaterialTheme.typography.headlineMedium.copy(
-                            fontSize = 32.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = (-1).sp
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.4).sp
                         ),
                         color = Orange
                     )
@@ -704,13 +702,13 @@ private fun SegmentCard(
                         "SPM",
                         style = MaterialTheme.typography.labelMedium,
                         color = InkFaint,
-                        modifier = Modifier.padding(start = 3.dp, bottom = 4.dp)
+                        modifier = Modifier.padding(start = 4.dp, bottom = 3.dp)
                     )
                 }
                 Spacer(Modifier.width(4.dp))
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
                         .pointerInput(dragEnabled, segment.id) {
                             if (!dragEnabled) return@pointerInput
@@ -730,7 +728,7 @@ private fun SegmentCard(
                         Icons.Rounded.DragHandle,
                         contentDescription = "拖动排序",
                         tint = if (dragEnabled) InkFaint else InkFaint.copy(alpha = 0.25f),
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -815,19 +813,18 @@ private fun BeatsButton(onClick: () -> Unit) {
         shape = CircleShape,
         color = CardWhite,
         border = BorderStroke(1.dp, Divider),
-        modifier = Modifier
-            .size(66.dp)
-            .shadow(10.dp, CircleShape)
+        shadowElevation = 2.dp,
+        modifier = Modifier.size(56.dp)
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Icon(Icons.Rounded.GraphicEq, "节拍设置", tint = Ink, modifier = Modifier.size(23.dp))
+            Icon(Icons.Rounded.GraphicEq, "节拍设置", tint = Ink, modifier = Modifier.size(20.dp))
             Text(
-                "BEATS",
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.sp, fontWeight = FontWeight.Bold),
+                "节拍",
+                style = MaterialTheme.typography.labelSmall,
                 color = InkSoft
             )
         }

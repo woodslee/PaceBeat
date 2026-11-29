@@ -92,19 +92,19 @@ fun PaceCard(
     modifier: Modifier = Modifier,
     color: Color = CardWhite,
     borderColor: Color? = null,
-    corner: Int = 22,
-    padding: PaddingValues = PaddingValues(18.dp),
+    corner: Int = 20,
+    padding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(corner.dp)
     Column(
         modifier = modifier
             .shadow(
-                elevation = 12.dp,
+                elevation = 3.dp,
                 shape = shape,
                 clip = false,
-                ambientColor = Color(0x0B000000),
-                spotColor = Color(0x10000000)
+                ambientColor = Color(0x08000000),
+                spotColor = Color(0x0A000000)
             )
             .clip(shape)
             .background(color)
@@ -186,9 +186,9 @@ fun DashedAction(
 ) {
     Row(
         modifier = modifier
-            .height(58.dp)
+            .height(52.dp)
             .clip(RoundedCornerShape(18.dp))
-            .dashedBorder(Divider, cornerRadius = 18.dp, strokeWidth = 2.dp)
+            .dashedBorder(Divider, cornerRadius = 18.dp, strokeWidth = 1.dp, dash = 6.dp, gap = 4.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp),
         horizontalArrangement = Arrangement.Center,
@@ -213,7 +213,7 @@ fun PrimaryPillButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(62.dp),
+        modifier = modifier.height(56.dp),
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = Orange,
@@ -224,13 +224,13 @@ fun PrimaryPillButton(
         contentPadding = PaddingValues(horizontal = 24.dp)
     ) {
         if (icon != null) {
-            Icon(icon, null, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(10.dp))
+            Icon(icon, null, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(8.dp))
         }
         Text(
             text = text,
-            style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold),
-            letterSpacing = 0.8.sp
+            style = MaterialTheme.typography.titleMedium,
+            letterSpacing = 0.2.sp
         )
     }
 }

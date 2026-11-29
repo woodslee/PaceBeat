@@ -194,11 +194,13 @@ fun RunScreen(
             compact -> 50.dp
             else -> 56.dp
         }
+        val scrollState = rememberScrollState()
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 20.dp)
+                .then(if (tight) Modifier.verticalScroll(scrollState) else Modifier)
         ) {
         Spacer(Modifier.height(if (tight) 2.dp else 8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -207,7 +209,7 @@ fun RunScreen(
                 shape = CircleShape,
                 color = CardWhite,
                 border = BorderStroke(1.dp, Divider),
-                modifier = Modifier.size(42.dp)
+                modifier = Modifier.size(44.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -235,7 +237,7 @@ fun RunScreen(
             }
             Text(
                 formatRemaining(playback.remainingMs),
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
+                style = MaterialTheme.typography.headlineMedium,
                 color = Ink
             )
         }
@@ -283,15 +285,15 @@ fun RunScreen(
                     style = MaterialTheme.typography.displayLarge.copy(
                         fontSize = bpmSize,
                         lineHeight = bpmSize,
-                        letterSpacing = (-5).sp
+                        letterSpacing = (-3).sp
                     ),
                     color = if (playback.paused) InkFaint else Orange
                 )
                 Text(
                     "SPM",
                     style = MaterialTheme.typography.titleMedium.copy(
-                        letterSpacing = 3.sp,
-                        fontWeight = FontWeight.Bold
+                        letterSpacing = 2.sp,
+                        fontWeight = FontWeight.Medium
                     ),
                     color = InkSoft
                 )
@@ -316,7 +318,7 @@ fun RunScreen(
                     .height(cardRowHeight),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconCircle(Icons.Rounded.GraphicEq, Orange, OrangeSoft, size = 34, iconSize = 18)
+                IconCircle(Icons.Rounded.GraphicEq, Orange, OrangeSoft, size = 32, iconSize = 17)
                 Spacer(Modifier.width(12.dp))
                 Text(
                     "语音提示",
@@ -324,9 +326,8 @@ fun RunScreen(
                     color = Ink,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.width(88.dp)
+                    modifier = Modifier.weight(1f)
                 )
-                Spacer(Modifier.weight(1f))
                 Switch(
                     checked = playback.voice,
                     onCheckedChange = { vm.setVoice(context, it) },
@@ -346,7 +347,7 @@ fun RunScreen(
                     .height(cardRowHeight),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconCircle(Icons.Rounded.VolumeUp, Orange, OrangeSoft, size = 34, iconSize = 18)
+                IconCircle(Icons.Rounded.VolumeUp, Orange, OrangeSoft, size = 32, iconSize = 17)
                 Spacer(Modifier.width(12.dp))
                 Text(
                     "音量增强",
@@ -354,14 +355,13 @@ fun RunScreen(
                     color = Ink,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.width(88.dp)
+                    modifier = Modifier.weight(1f)
                 )
-                Spacer(Modifier.weight(1f))
                 SegmentedNumbers(
                     values = listOf(1, 2, 3, 4),
                     selected = playback.multiplier,
                     suffix = "x",
-                    modifier = Modifier.width(160.dp)
+                    modifier = Modifier.width(148.dp)
                 ) { vm.setMultiplier(context, it) }
             }
             HorizontalDivider()
@@ -373,7 +373,7 @@ fun RunScreen(
                     .clickable { showSoundPicker = true },
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconCircle(Icons.Rounded.MusicNote, Orange, OrangeSoft, size = 34, iconSize = 18)
+                IconCircle(Icons.Rounded.MusicNote, Orange, OrangeSoft, size = 32, iconSize = 17)
                 Spacer(Modifier.width(12.dp))
                 Text(
                     "节拍音乐",
@@ -381,11 +381,11 @@ fun RunScreen(
                     color = Ink,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.width(88.dp)
+                    modifier = Modifier.weight(1f)
                 )
                 Row(
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(1.2f)
                         .clip(RoundedCornerShape(12.dp))
                         .background(CardWhite)
                         .clickable { showSoundPicker = true }
@@ -696,7 +696,7 @@ private fun CadenceDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 28.dp),
-            shape = RoundedCornerShape(28.dp),
+            shape = MaterialTheme.shapes.large,
             color = CardWhite
         ) {
             Column(
@@ -722,7 +722,7 @@ private fun CadenceDialog(
                         "$bpm",
                         style = MaterialTheme.typography.headlineLarge.copy(
                             fontSize = 30.sp,
-                            fontWeight = FontWeight.Black
+                            fontWeight = FontWeight.SemiBold
                         ),
                         color = Orange
                     )
@@ -783,20 +783,20 @@ private fun CompletionScreen(playback: PlaybackState, onDone: () -> Unit) {
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(70.dp))
+            Spacer(Modifier.height(40.dp))
             Box(
                 modifier = Modifier
-                    .size(108.dp)
+                    .size(88.dp)
                     .clip(CircleShape)
                     .background(Orange),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(58.dp))
+                Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(44.dp))
             }
             Spacer(Modifier.height(26.dp))
             Text(
                 "训练完成",
-                style = MaterialTheme.typography.headlineLarge.copy(fontSize = 34.sp),
+                style = MaterialTheme.typography.headlineLarge,
                 color = Ink
             )
             Text(
@@ -820,7 +820,7 @@ private fun CompletionScreen(playback: PlaybackState, onDone: () -> Unit) {
                                     playback.totalSeconds
                                 }
                             ),
-                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
+                            style = MaterialTheme.typography.headlineMedium,
                             color = Ink
                         )
                     }

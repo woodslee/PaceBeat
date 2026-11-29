@@ -276,7 +276,7 @@ fun PlanConfigSheet(
                     )
                     Text(
                         formatClock(total),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
+                        style = MaterialTheme.typography.titleLarge,
                         color = Orange
                     )
                 }
@@ -438,7 +438,7 @@ fun BlankNameDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = CardWhite,
-        shape = RoundedCornerShape(26.dp),
+        shape = MaterialTheme.shapes.large,
         title = {
             Text("新建计划", style = MaterialTheme.typography.headlineMedium, color = Ink)
         },
@@ -497,7 +497,7 @@ fun SegmentEditorDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = CardWhite,
-        shape = RoundedCornerShape(26.dp),
+        shape = MaterialTheme.shapes.large,
         title = {
             Text(if (initial == null) "添加分段" else "编辑分段", style = MaterialTheme.typography.headlineMedium, color = Ink)
         },
@@ -639,12 +639,12 @@ fun SoundPickerSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 10.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(18.dp))
                         .background(if (active) OrangeSoft else CardWhite)
                         .border(
-                            width = if (active) 1.5.dp else 1.dp,
+                            width = 1.dp,
                             color = if (active) Orange else Divider,
-                            shape = RoundedCornerShape(16.dp)
+                            shape = RoundedCornerShape(18.dp)
                         )
                         .clickable { onSelect(profile) }
                         .padding(horizontal = 15.dp, vertical = 13.dp),
