@@ -10,7 +10,10 @@ import java.nio.ByteOrder
 data class ClickPair(
     val accent: ShortArray,
     val normal: ShortArray
-)
+) {
+    // SoundBank caches the pair, so analysis runs only once per loaded sound.
+    internal val gains: ClickGains by lazy { ClickLoudness.gains(this) }
+}
 
 /**
  * Loads the two short PCM one-shots for each sound profile from assets.
