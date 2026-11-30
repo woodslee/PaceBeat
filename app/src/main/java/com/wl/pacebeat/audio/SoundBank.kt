@@ -10,7 +10,10 @@ import java.nio.ByteOrder
 data class ClickPair(
     val accent: ShortArray,
     val normal: ShortArray
-)
+) {
+    // SoundBank caches the pair, so analysis runs only once per loaded sound.
+    internal val gains: ClickGains by lazy { ClickLoudness.gains(this) }
+}
 
 /**
  * Loads the two short PCM one-shots for each sound profile from assets.
@@ -18,6 +21,7 @@ data class ClickPair(
  * Click profiles come from CC0 Freesound previews. Percussion profiles are
  * extracted from the user-provided 1/2-time, 8-second loops (beat 1 = accent,
  * beat 2 = normal). No network access or full SoundFont is required at runtime.
+ * Audition profiles are synthesized offline by scripts/generate_audition_sounds.py.
  */
 object SoundBank {
     private const val TAG = "PaceBeatSoundBank"

@@ -3,13 +3,14 @@ package com.wl.pacebeat.audio
 import com.wl.pacebeat.data.SoundProfile
 import com.wl.pacebeat.data.Timbre
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Generates a complete four-beat bar as 16-bit mono PCM.
+ * Generates a complete beat group as 16-bit mono PCM.
  *
  * The generated bar is looped by an [android.media.AudioTrack] in static mode,
  * so beat spacing is sample-accurate and does not depend on coroutine timers.
@@ -17,6 +18,8 @@ import kotlin.random.Random
 object ClickSynth {
     const val SAMPLE_RATE = 44_100
     const val BEATS_PER_BAR = 4
+    private const val MAX_BOOST = 4
+    private const val PEAK_CEILING = 0.95
 
     fun buildBar(
         bpm: Int,
@@ -24,52 +27,60 @@ object ClickSynth {
         boost: Int,
         beatsPerBar: Int = BEATS_PER_BAR
     ): ShortArray {
-        val gain = (0.28 * boost.coerceIn(1, 4)).coerceAtMost(0.96)
-        val accent = renderClick(profile, accent = true, gain = gain)
-        val normal = renderClick(profile, accent = false, gain = gain)
-        return mixBar(bpm, accent, normal, gain = 1.0, beatsPerBar = beatsPerBar)
+        val pair = ClickPair(
+            renderClick(profile, accent = true, gain = 1.0),
+            renderClick(profile, accent = false, gain = 1.0)
+        )
+        return buildBar(bpm, pair, boost, beatsPerBar)
     }
 
-    /** Builds a bar from one-shot SF2 samples, with headroom for the 1x–4x boost. */
+    /** Calibrates both hits, then applies a linear 1x–4x amplitude boost. */
     fun buildBar(
         bpm: Int,
         pair: ClickPair,
         boost: Int,
         beatsPerBar: Int = BEATS_PER_BAR
     ): ShortArray {
-        val gain = (0.35 * boost.coerceIn(1, 4)).coerceAtMost(0.98)
-        return mixBar(bpm, pair.accent, pair.normal, gain, beatsPerBar)
+        return mixBar(bpm, pair, boost.coerceIn(1, MAX_BOOST), beatsPerBar)
     }
 
     private fun mixBar(
         bpm: Int,
-        accent: ShortArray,
-        normal: ShortArray,
-        gain: Double,
+        pair: ClickPair,
+        boost: Int,
         beatsPerBar: Int
     ): ShortArray {
         val safeBpm = bpm.coerceIn(40, 300)
         val beats = beatsPerBar.coerceIn(1, 8)
         val framesPerBeat = (SAMPLE_RATE * 60.0 / safeBpm).roundToInt().coerceAtLeast(512)
         val totalFrames = framesPerBeat * beats
-        val out = ShortArray(totalFrames)
+        val mixed = DoubleArray(totalFrames)
+        val gains = pair.gains
         for (beat in 0 until beats) {
-            val source = if (beat == 0) accent else normal
+            val source = if (beat == 0) pair.accent else pair.normal
+            val gain = if (beat == 0) gains.accent else gains.normal
             val start = beat * framesPerBeat
             val end = (start + source.size).coerceAtMost(totalFrames)
             for (i in start until end) {
-                val mixed = out[i].toInt() + (source[i - start] * gain).roundToInt()
-                out[i] = mixed.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                mixed[i] += source[i - start] * gain
             }
         }
-        // The SF2 release tail can extend past the last beat. Fade the very end
+        // A sample's release tail can extend past the last beat. Fade the very end
         // of the loop so the static AudioTrack wrap is click-free.
         val fadeFrames = (SAMPLE_RATE * 0.012).roundToInt().coerceAtMost(totalFrames / 4)
         for (i in 0 until fadeFrames) {
             val index = totalFrames - 1 - i
-            out[index] = (out[index] * (i.toDouble() / fadeFrames)).roundToInt().toShort()
+            mixed[index] *= i.toDouble() / fadeFrames
         }
-        return out
+        // Reserve headroom for 4x using the entire mixed bar, including overlapping
+        // tails. Apply the same attenuation at every setting so 3x and 4x stay
+        // distinct, and never hard-clip individual hits while adding them.
+        val peak = mixed.maxOf { abs(it) }
+        val headroom = if (peak > 0.0) {
+            (Short.MAX_VALUE * PEAK_CEILING / (peak * MAX_BOOST)).coerceAtMost(1.0)
+        } else 1.0
+        val outputGain = headroom * boost
+        return ShortArray(totalFrames) { (mixed[it] * outputGain).roundToInt().toShort() }
     }
 
     fun renderClick(profile: SoundProfile, accent: Boolean, gain: Double): ShortArray {
