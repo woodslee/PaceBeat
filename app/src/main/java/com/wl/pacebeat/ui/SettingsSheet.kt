@@ -150,7 +150,7 @@ fun SettingsSheet(
                     }
                     Spacer(Modifier.width(13.dp))
                     Column {
-                        Text("PaceBeat", style = MaterialTheme.typography.titleMedium, color = Ink)
+                        Text("RunBeat", style = MaterialTheme.typography.titleMedium, color = Ink)
                         Text(
                             "版本 ${BuildConfig.VERSION_NAME} · 离线运行",
                             style = MaterialTheme.typography.bodyMedium,

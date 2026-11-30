@@ -229,7 +229,7 @@ fun HomeScreen(
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "PaceBeat",
+                        "RunBeat",
                         style = MaterialTheme.typography.headlineLarge.copy(
                             letterSpacing = (-0.8).sp
                         ),

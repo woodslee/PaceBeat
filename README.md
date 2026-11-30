@@ -1,6 +1,6 @@
-# PaceBeat · 跑步节拍器
+# RunBeat · 跑步节拍器
 
-PaceBeat 是一个受 **RunBeat（com.voyago.runbeat）** 启发的原生 Android 跑步节拍器。它保留了「按步频分段训练」的核心体验，重新实现了训练计划、节拍合成、后台播放、语音提示与通知控制，并做成一个**完全离线、无账号、无广告**的本地应用。
+RunBeat 是一个受 **RunBeat（com.voyago.runbeat）** 启发的原生 Android 跑步节拍器。它保留了「按步频分段训练」的核心体验，重新实现了训练计划、节拍合成、后台播放、语音提示与通知控制，并做成一个**完全离线、无账号、无广告**的本地应用。
 
 ## 截图
 
@@ -54,13 +54,13 @@ PaceBeat 是一个受 **RunBeat（com.voyago.runbeat）** 启发的原生 Androi
 
 ### 直接安装
 
-已签名的 2.1 release APK：[releases/PaceBeat-2.1.apk](releases/PaceBeat-2.1.apk)
+已签名的 2.1 release APK：[releases/RunBeat-2.1.apk](releases/RunBeat-2.1.apk)
 
 ```bash
-adb install -r releases/PaceBeat-2.1.apk
+adb install -r releases/RunBeat-2.1.apk
 ```
 
-也可以直接把 `releases/PaceBeat-2.1.apk` 发送到手机安装。最低 Android 7.0（API 24）。
+也可以直接把 `releases/RunBeat-2.1.apk` 发送到手机安装。最低 Android 7.0（API 24）。
 
 ### 从源码构建
 
@@ -71,7 +71,7 @@ adb install -r releases/PaceBeat-2.1.apk
 - 网络可访问 Google Maven / Maven Central（首次构建时下载依赖）
 
 ```bash
-cd PaceBeat
+cd RunBeat
 ./gradlew assembleRelease
 # 输出：app/build/outputs/apk/release/app-release.apk
 ```
@@ -80,12 +80,12 @@ cd PaceBeat
 
 ### 签名
 
-`keystore/pacebeat.jks` 是仓库内的**演示签名密钥**（store/key password 均为 `pacebeat`，alias 为 `pacebeat`）。正式发布前应替换为你自己的密钥，并妥善保管。
+`keystore/RunBeat.jks` 是仓库内的**演示签名密钥**（store/key password 均为 `RunBeat`，alias 为 `RunBeat`）。正式发布前应替换为你自己的密钥，并妥善保管。
 
 ## 工程结构
 
 ```
-app/src/main/java/com/wl/pacebeat/
+app/src/main/java/com/wl/RunBeat/
 ├── MainActivity.kt                 # 单 Activity + Compose 入口
 ├── audio/
 │   ├── ClickSynth.kt               # 程序化 PCM 鼓点合成
