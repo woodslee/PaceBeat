@@ -14,7 +14,8 @@ PaceBeat 是一个受 **RunBeat（com.voyago.runbeat）** 启发的原生 Androi
 ## 已实现功能
 
 - **节拍音乐**
-  - **14 种节拍音色**：3 种 CC0 纯净 Click + 11 种你提供的 1/2 拍打击乐组合，默认「纯净 Click · MPC」。
+  - **20 种节拍音色**：6 种新音色试听 + 3 种 CC0 纯净 Click + 11 种你提供的 1/2 拍打击乐组合，默认「纯净 Click · MPC」。
+  - 新音色试听包括柔和电子哔声、机械滴答、指响、闭镲、沙锤、卡洪鼓；这批为原创合成版本，原声类为拟音，待试听后再决定是否采用实录采样。
   - 节拍数 **1/2、1/3、1/4** 可选，默认 **1/2**；重音按所选拍数循环。
   - 新选中音色或节拍数时自动试听 10 秒后停止；点「完成」保存，点「取消」或返回可放弃修改。操作后回到进入前的设置页、训练页或分段编辑页。
   - 11 种双音打击乐组合来自你提供的 1/2 拍 8 秒音频。
@@ -96,7 +97,7 @@ app/src/main/java/com/wl/pacebeat/
 │   ├── Models.kt                   # Segment / WorkoutPlan / 设置
 │   ├── PlanPresets.kt              # 7 种训练模板生成器
 │   ├── PlanCodec.kt                # 计划 JSON 编解码
-│   ├── SoundProfile.kt             # 14 种音色参数
+│   ├── SoundProfile.kt             # 20 种音色参数（含 6 种试听）
 │   └── AppPrefs.kt                 # 本地持久化
 ├── service/
 │   ├── MetronomeService.kt         # 前台服务、计时、通知、TTS
@@ -115,7 +116,7 @@ app/src/main/java/com/wl/pacebeat/
 
 ## 音频实现要点
 
-1. **音色来源**：`SoundBank` 从 `assets/sounds` 读取 28 个本地 PCM（14 种音色 × 重音/普通）。纯净 Click 来自 Freesound 的三段 CC0 短 Click；11 种打击乐组合来自你提供的 1/2 拍、8 秒 MP3，离线提取第 1 拍作为重音、第 2 拍作为普通拍。所有文件都只保留短点击，不依赖网络。
+1. **音色来源**：`SoundBank` 从 `assets/sounds` 读取 40 个本地 PCM（20 种音色 × 重音/普通）。6 种试听音色通过 `python3 scripts/generate_audition_sounds.py` 离线生成，采用固定随机种子，可逐字节复现，不含第三方录音；原声名称描述合成拟音。纯净 Click 来自 Freesound 的三段 CC0 短 Click；11 种打击乐组合来自你提供的 1/2 拍、8 秒 MP3，离线提取第 1 拍作为重音、第 2 拍作为普通拍。所有文件都只保留短点击，不依赖网络。
 2. **合成**：`ClickLoudness` 用 44.1 kHz K 加权滤波器分析采样能量，只调整各次击打的增益，不对播放波形做均衡。以固定 400 ms 为能量参考，普通拍目标为 −45 dBFS、首拍为 −42 dBFS（1x；这是加权能量参考，并非门限积分 LUFS）。`ClickSynth` 按 BPM 与节拍数混合完整小节，统一为 4x 留出 5% 采样峰值余量，再应用 1x–4x 振幅增益；尾音重叠时整组等比例衰减，避免逐样本硬削波，并保持四档比例。
 3. **播放**：`AudioTrack` 以 `MODE_STATIC` 写入整个小节，`setLoopPoints(0, frames, -1)` 循环。这样节拍间隔由采样时钟保证，无需依赖 `Handler`/协程的毫秒精度。
 4. **状态**：服务中的 60 ms ticker 只负责倒计时、段落切换、通知与 UI 拍点，不负责发声，因此 UI 卡顿不会改变节拍。

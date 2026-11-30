@@ -7,6 +7,7 @@ enum class Timbre {
 }
 
 enum class SoundCategory(val label: String) {
+    AUDITION("新音色试听"),
     CLEAN("纯净 Click"),
     PERCUSSION("打击乐组合")
 }
@@ -14,7 +15,8 @@ enum class SoundCategory(val label: String) {
 /**
  * Three clean Click profiles come from CC0 Freesound one-shots. The eleven
  * percussion pairs come from the user-provided 1/2-time, 8-second MP3 loops:
- * beat 1 is used as accent and beat 2 as the normal click.
+ * beat 1 is used as accent and beat 2 as the normal click. Six audition profiles
+ * are original synthetic one-shots; regenerate with scripts/generate_audition_sounds.py.
  */
 enum class SoundProfile(
     val id: String,
@@ -25,6 +27,60 @@ enum class SoundProfile(
     val normalHz: Double,
     val category: SoundCategory
 ) {
+    AUDITION_SOFT_BEEP(
+        id = "audition_soft_beep",
+        title = "柔和电子哔声",
+        detail = "圆润短音 · 柔和起落",
+        timbre = Timbre.SINE,
+        accentHz = 660.0,
+        normalHz = 550.0,
+        category = SoundCategory.AUDITION
+    ),
+    AUDITION_MECHANICAL_TICK(
+        id = "audition_mechanical_tick",
+        title = "机械滴答",
+        detail = "干燥滴答 · 经典节拍",
+        timbre = Timbre.WOOD,
+        accentHz = 980.0,
+        normalHz = 803.6,
+        category = SoundCategory.AUDITION
+    ),
+    AUDITION_FINGER_SNAP(
+        id = "audition_finger_snap",
+        title = "指响",
+        detail = "清脆短音 · 轻巧弹性",
+        timbre = Timbre.WOOD,
+        accentHz = 1180.0,
+        normalHz = 1109.2,
+        category = SoundCategory.AUDITION
+    ),
+    AUDITION_CLOSED_HAT(
+        id = "audition_closed_hat",
+        title = "闭镲",
+        detail = "明亮颗粒 · 短促收尾",
+        timbre = Timbre.ELECTRONIC,
+        accentHz = 4210.0,
+        normalHz = 4210.0,
+        category = SoundCategory.AUDITION
+    ),
+    AUDITION_SHAKER(
+        id = "audition_shaker",
+        title = "沙锤",
+        detail = "细沙颗粒 · 轻柔伴拍",
+        timbre = Timbre.ELECTRONIC,
+        accentHz = 2400.0,
+        normalHz = 2400.0,
+        category = SoundCategory.AUDITION
+    ),
+    AUDITION_CAJON(
+        id = "audition_cajon",
+        title = "卡洪鼓",
+        detail = "木箱共鸣 · 低拍与边拍",
+        timbre = Timbre.SINE,
+        accentHz = 125.0,
+        normalHz = 165.0,
+        category = SoundCategory.AUDITION
+    ),
     CC0_MPC(
         id = "cc0_mpc",
         title = "纯净 Click · MPC",
